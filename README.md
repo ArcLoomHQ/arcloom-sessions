@@ -1,15 +1,50 @@
 # arcloom-sessions
 
-用 SQLite 保存多轮对话、任务与交付版本。在已检出同级依赖仓库的环境中运行以下命令。Python 3.9+。
+通过 SQLite 为多轮对话保存消息、用户偏好、待办任务和产物引用。
+
+**Python 3.9+** · [版本 0.1.2](pyproject.toml) · [源码](src/) · [ArcLoom 内核](https://github.com/ArcLoomHQ/arcloom) · [Apache-2.0](LICENSE)
+
+## 安装
+
+在 [ArcLoomHQ](https://github.com/ArcLoomHQ) 下检出以下依赖仓库，与本仓库放在同一级目录。安装命令包含下方示例和测试所需的本地组件。
+
+[arcloom](https://github.com/ArcLoomHQ/arcloom)、[arcloom-durable](https://github.com/ArcLoomHQ/arcloom-durable)、[arcloom-artifacts](https://github.com/ArcLoomHQ/arcloom-artifacts)
+
+激活虚拟环境，在本仓库根目录执行。
 
 ```shell
-python -m pip install ../arcloom ../arcloom-artifacts ../arcloom-durable .
-python -m unittest discover -s tests -v
+python -m pip install ../arcloom ../arcloom-durable ../arcloom-artifacts .
 ```
+
+## 快速开始
+
+显式选择允许带入会话的偏好。将以下代码保存到临时目录下的 `demo.py`，用当前环境执行 `python demo.py`。
+
+```python
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from arcloom_sessions import SessionStore
+
+with TemporaryDirectory() as folder:
+    store = SessionStore(Path(folder) / "chat.sqlite", tenant_id="lab", user_id="alice")
+    store.remember("pickup", "east")
+    _, refs = store.open("desk").context(memory_keys=("pickup",))
+    print(refs["memory"]["pickup"])
+```
+
+预期输出
+
+```text
+east
+```
+
+## 使用说明
+
+用 SQLite 保存多轮对话、任务与交付版本。
 
 `SessionStore` 绑定应用确认的租户和用户。`open(name)` 打开或创建会话，`history(after=0, limit=100)` 分页回看，`pending()` 返回当前会话未处理完的请求或等待中的任务。
 
-## 重新打开会话
+### 重新打开会话
 
 ```python
 from pathlib import Path
@@ -19,7 +54,6 @@ from arcloom import Profile
 from arcloom.contracts import Decision, Reply
 from arcloom_sessions import SessionStore, Window
 
-
 class Echo:
     name = "offline@1"
 
@@ -27,7 +61,6 @@ class Echo:
         if context.messages:
             return Decision(Reply(context.messages[-2].content))
         return Decision(Reply("已记下"))
-
 
 with TemporaryDirectory() as directory:
     path = Path(directory) / "sessions.sqlite"
@@ -54,7 +87,7 @@ with TemporaryDirectory() as directory:
 - `chat.fork("alternative", through=5)` 复制指定轮次之前及该轮的记录和版本引用。运行中的任务、待确认任务和检查点归原会话所有。偏好属于用户，可由不同分支各自选择。
 - 同一会话串行接收新的消息，可同时保留多个已暂停的任务。`expected_turn` 保护过期客户端。请求 ID 在会话内唯一，同一 ID 配不同输入抛出 `Conflict`。同一请求在工作进程中断后可用 `agent.retry(request_id)` 恢复。`Busy` 表示已有保留、租约或重试等待，修复死信原因后调用 `retry(request_id, redrive=True)`。修改工作流语义时更新 `version`。
 
-## 命令行
+### 命令行
 
 `Window` 先选择会话快照。若 Profile 指定 `context_policy`，宿主在模型调用前再检查全部输入。策略可提供 `validate_session(session)` 校验检索源、产物库和当前身份是否匹配。策略名称参与重试校验，改变配置的语义时同步调整版本。
 
@@ -71,7 +104,7 @@ python -m arcloom_sessions --user-id alice fork desk draft --through 1
 
 默认路径为 `results/sessions.sqlite`。请由应用根据认证身份绑定租户和用户。SQLite 文件包含原始请求、回复、任务进度与用户选择的偏好，直接文件访问由宿主控制。运行事件单独保存，可按任务与运行编号定位。
 
-## 跨任务偏好
+### 跨任务偏好
 
 [馆藏示例](examples/reading_room.py)使用明确保存的取书偏好来选择实际检索的分馆。甲的另一场对话沿用东馆，乙需要补充分馆。改为西馆后能查到另一条证据，删除偏好后会再次追问。
 
@@ -82,3 +115,17 @@ python examples/reading_room.py bob first
 python examples/reading_room.py alice next --remember 西馆
 python examples/reading_room.py alice next --forget
 ```
+
+## 测试与验证
+
+在仓库根目录运行[测试用例](tests/)。
+
+```shell
+python -m unittest discover -s tests -v
+```
+
+上面的快速示例和回归测试不需要远程模型凭据。提交问题时请附上 Python 版本、最小输入和预期结果，并删去本地凭据与用户数据。
+
+## 许可证
+
+本项目采用 [Apache License 2.0](LICENSE)，SPDX 标识为 `Apache-2.0`。

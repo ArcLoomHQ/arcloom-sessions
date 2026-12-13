@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=61"]
+requires = ["setuptools>=77.0.3"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,6 +7,8 @@ name = "arcloom-sessions"
 version = "0.1.2"
 description = "Scoped, durable conversations and bounded model context for ArcLoom."
 requires-python = ">=3.9"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
 readme = "README.md"
 dependencies = [
     "arcloom>=0.1.6,<0.2",
