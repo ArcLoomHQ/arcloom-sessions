@@ -57,6 +57,7 @@ class SessionAgent:
             [item.name for item in host.extensions], [item.name for item in host.finish_checks],
             self.workflow.repeatable_tools, self.memory_keys, asdict(window),
             *([policy.name] if policy is not None else []),
+            *([host.scope_key] if host.scope_key else []),
         )
 
     def _task(self, event):
