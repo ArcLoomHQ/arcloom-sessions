@@ -43,6 +43,10 @@ class SessionAgent:
         )
         require_text(*self.memory_keys)
         host = profile.build()
+        policy = host.context_policy
+        check_session = getattr(policy, "validate_session", None)
+        if check_session is not None:
+            check_session(session)
         driver = host.strategy if host.strategy is not None else host.loop
         self.binding = identity(
             profile.name, version, instructions, self.workflow.signals, asdict(profile.limits),
@@ -52,6 +56,7 @@ class SessionAgent:
             host.retry_policy.name, host.context_builder.name, host.executor.name, host.state_store.name,
             [item.name for item in host.extensions], [item.name for item in host.finish_checks],
             self.workflow.repeatable_tools, self.memory_keys, asdict(window),
+            *([policy.name] if policy is not None else []),
         )
 
     def _task(self, event):

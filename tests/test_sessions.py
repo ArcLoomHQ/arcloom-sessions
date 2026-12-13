@@ -31,6 +31,27 @@ class Wait:
 
 
 class SessionTests(unittest.TestCase):
+    def test_policy_scope_and_retry_identity(self):
+        from dataclasses import replace
+        from arcloom.contracts import ContextPlan
+
+        class Scoped:
+            name = "scope-v1"
+
+            def validate_session(self, session):
+                if session.name != "desk":
+                    raise PermissionError("different session")
+
+            def prepare(self, context, *, model, run_id):
+                return ContextPlan(context, {})
+
+        profile = replace(self.profile, context_policy=Scoped())
+        with self.assertRaises(PermissionError):
+            self.store.open("other").bind(profile)
+        self.chat.bind(profile).send("hello", request_id="test")
+        with self.assertRaises(Conflict):
+            self.agent.send("hello", request_id="test")
+
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)

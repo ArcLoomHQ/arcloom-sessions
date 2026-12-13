@@ -56,6 +56,8 @@ with TemporaryDirectory() as directory:
 
 ## 命令行
 
+`Window` 先选择会话快照。若 Profile 指定 `context_policy`，宿主在模型调用前再检查全部输入。策略可提供 `validate_session(session)` 校验检索源、产物库和当前身份是否匹配。策略名称参与重试校验，改变配置的语义时同步调整版本。
+
 安装对应的 `arcloom-cli` 和所需的领域包后，在同一目录运行以下命令。不同进程通过 SQLite 恢复消息。演示模型只在明确追问时取回历史单号。
 
 ```shell
