@@ -2,7 +2,7 @@
 
 通过 SQLite 为多轮对话保存消息、用户偏好、待办任务和产物引用。
 
-**Python 3.9+** · [版本 0.1.4](pyproject.toml) · [源码](src/) · [ArcLoom 内核](https://github.com/ArcLoomHQ/arcloom) · [Apache-2.0](LICENSE)
+**Python 3.9+** · [版本 0.1.5](pyproject.toml) · [源码](src/) · [ArcLoom 内核](https://github.com/ArcLoomHQ/arcloom) · [Apache-2.0](LICENSE)
 
 ## 安装
 
@@ -119,6 +119,12 @@ python examples/reading_room.py bob first
 python examples/reading_room.py alice next --remember 西馆
 python examples/reading_room.py alice next --forget
 ```
+
+### 并发摘要与删除范围
+
+`session.summarize(through, text, expected=0)` 从第一个修订开始。以后用 `summaries()` 中最新的 `accepted` 或 `cleared` 编号作为 `expected`，并发落后的草稿标成 `conflict`，保留来源轮次供人工合并。没有删除历史时，旧调用仍可省略 `expected`。
+
+`book.erase(key, expected=version)` 删除一个记忆值并返回保留原因。仅在用户明确选择后传 `clear_summaries=True`，这会在同一事务中清除该用户所有会话和分支的摘要及冲突草稿。清除后必须刷新修订号，旧稿不能重新保存。对话原文、单独维护的偏好表、其他用户的副本和外部备份仍各自保留，删除摘要不会删除原始轮次。
 
 ## 测试与验证
 

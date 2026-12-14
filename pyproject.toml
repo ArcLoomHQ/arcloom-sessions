@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "arcloom-sessions"
-version = "0.1.4"
+version = "0.1.5"
 description = "Scoped, durable conversations and bounded model context for ArcLoom."
 requires-python = ">=3.9"
 license = "Apache-2.0"

@@ -94,6 +94,36 @@ class MemoryBook:
     def forget(self, key, *, expected):
         return self._change(key, None, expected, "forgotten", None)
 
+    def erase(self, key, *, expected, clear_summaries=False):
+        """Atomically forget one value and optionally clear all summaries owned by this user."""
+        self._write_access()
+        require_text(key)
+        if type(clear_summaries) is not bool or type(expected) is not int or expected < 1:
+            raise ValueError("Expected an explicit scope and existing revision")
+        with self.store.transaction(write=True) as db:
+            changed = db.execute("""UPDATE memory_items SET value=NULL,expires=NULL,version=version+1
+                                    WHERE scope=? AND key=? AND version=?""",
+                                 (self.scope, key, expected))
+            if not changed.rowcount:
+                raise Conflict("Memory revision changed")
+            db.execute("INSERT INTO memory_actions VALUES(?,?,?,?,?)",
+                       (self.scope, key, expected + 1, "forgotten", self.clock()))
+            scopes = []
+            if clear_summaries:
+                # A free-form summary may combine several keys, including in a fork.
+                scopes = list(db.execute("SELECT scope FROM sessions WHERE owner=?", (self.owner,)))
+                for (scope,) in scopes:
+                    db.execute("UPDATE summary_edits SET body=NULL WHERE scope=?", (scope,))
+                    db.execute("""INSERT INTO summary_edits
+                                  SELECT ?,coalesce(max(edit),0)+1,0,0,NULL,'cleared'
+                                  FROM summary_edits WHERE scope=?""", (scope, scope))
+                db.execute("UPDATE sessions SET summary=NULL,through_turn=0 WHERE owner=?", (self.owner,))
+        retained = {"turns": "conversation history", "audit": "version and action only",
+                    "external": "separate stores and backups"}
+        if not clear_summaries:
+            retained["summaries"] = "not requested"
+        return {"version": expected + 1, "status": "cleared", "sessions": len(scopes), "retained": retained}
+
     def read(self, key, *, withhold=False):
         with self.store.transaction() as db:
             self._access(db)

@@ -76,6 +76,10 @@ CREATE TABLE IF NOT EXISTS sessions (
     parent TEXT, fork_at INTEGER, updated_at TEXT NOT NULL,
     summary TEXT, through_turn INTEGER NOT NULL DEFAULT 0, UNIQUE(owner,name)
 );
+CREATE TABLE IF NOT EXISTS summary_edits (
+    scope TEXT NOT NULL, edit INTEGER NOT NULL, base INTEGER NOT NULL, through_turn INTEGER NOT NULL,
+    body TEXT, status TEXT NOT NULL, PRIMARY KEY(scope,edit)
+);
 CREATE TABLE IF NOT EXISTS turns (
     scope TEXT NOT NULL, number INTEGER NOT NULL, request_id TEXT NOT NULL,
     task_id TEXT NOT NULL, profile TEXT NOT NULL, version TEXT NOT NULL, request TEXT NOT NULL,
@@ -185,16 +189,40 @@ class Session:
             )
             return [_turn(row) for row in rows]
 
-    def summarize(self, through: int, text: str) -> None:
-        """Replace the session summary through an existing committed turn, retaining original records."""
+    def summaries(self):
+        """Return this session's accepted edits and stale proposals, including source turn numbers."""
+        with self.store.transaction() as db:
+            return [dict(row) for row in db.execute(
+                "SELECT * FROM summary_edits WHERE scope=? ORDER BY edit", (self.scope,))]
+
+    def summarize(self, through: int, text: str, *, expected=None):
+        """Specify the accepted edit ID to keep concurrent proposals without replacing the winner."""
         require_text(text)
+        if expected is not None and (type(expected) is not int or expected < 0):
+            raise ValueError("Expected a nonnegative summary revision")
         with self.store.transaction(write=True) as db:
             if type(through) is not int or not db.execute(
                 "SELECT 1 FROM turns WHERE scope=? AND number=? AND status!='pending'", (self.scope, through),
             ).fetchone():
                 raise ValueError("Summary needs a committed turn")
-            db.execute("UPDATE sessions SET summary=?,through_turn=?,updated_at=? WHERE scope=?",
-                       (text, through, timestamp(), self.scope))
+            last, head, cleared = db.execute(
+                """SELECT coalesce(max(edit),0),
+                          coalesce(max(CASE WHEN status!='conflict' THEN edit END),0),
+                          coalesce(max(CASE WHEN status='cleared' THEN edit END),0)
+                   FROM summary_edits WHERE scope=?""", (self.scope,)).fetchone()
+            if cleared and (expected is None or expected < cleared):
+                raise Conflict("Reload the cleared summary before writing")
+            if expected is not None and expected > head:
+                raise Conflict("Unknown summary revision")
+            base = head if expected is None else expected
+            status = "accepted" if base == head else "conflict"
+            db.execute("INSERT INTO summary_edits VALUES(?,?,?,?,?,?)",
+                       (self.scope, last + 1, base, through, text, status))
+            if status == "accepted":
+                db.execute("UPDATE sessions SET summary=?,through_turn=?,updated_at=? WHERE scope=?",
+                           (text, through, timestamp(), self.scope))
+        if expected is not None:
+            return {"edit": last + 1, "status": status, "through": through}
 
     def fork(self, name: str, *, through: int) -> Session:
         """Copy a committed prefix and its references, leaving live tasks in the parent."""
