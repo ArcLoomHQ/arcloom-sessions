@@ -129,6 +129,13 @@ class MemoryBook:
                 if session.store.owner != book.actor or session.store.path != book.store.path:
                     raise PermissionError("Mismatched memory binding")
 
+            def revalidate(self, batch):
+                for item in batch:
+                    entry = book.read(item.key.split(":", 1)[1])
+                    if entry is None or entry.version != item.metadata["version"]:
+                        return False
+                return True
+
             def __call__(self, context):
                 for key in selected:
                     entry = book.read(key)
