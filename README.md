@@ -2,7 +2,7 @@
 
 通过 SQLite 为多轮对话保存消息、用户偏好、待办任务和产物引用。
 
-**Python 3.9+** · [版本 0.1.2](pyproject.toml) · [源码](src/) · [ArcLoom 内核](https://github.com/ArcLoomHQ/arcloom) · [Apache-2.0](LICENSE)
+**Python 3.9+** · [版本 0.1.3](pyproject.toml) · [源码](src/) · [ArcLoom 内核](https://github.com/ArcLoomHQ/arcloom) · [Apache-2.0](LICENSE)
 
 ## 安装
 
@@ -39,6 +39,10 @@ east
 ```
 
 ## 使用说明
+
+### 带版本和授权的记忆
+
+原有 remember 与 forget 保持不变。新模块 `arcloom_sessions.memory.MemoryBook` 需要显式 consent=True 才存储，支持 expected 版本检查、临时 withhold、有效期、撤销和无原文操作记录。`MemoryBook(store, project="lab")` 可授权同租户用户读取项目资料，个人资料不能直接共享。`book.provider(keys)` 需安装上下文包，在每次读取时校验权限。删除当前值不会清理独立的旧消息、备份、摘要和第三方索引。
 
 用 SQLite 保存多轮对话、任务与交付版本。
 
